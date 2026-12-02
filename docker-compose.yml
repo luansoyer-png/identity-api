@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: identity-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-identity_db}
+      POSTGRES_USER: ${POSTGRES_USER:-identity_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-identity_dev_pass}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - identity_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-identity_user} -d ${POSTGRES_DB:-identity_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: identity-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-identity_db};Username=${POSTGRES_USER:-identity_user};Password=${POSTGRES_PASSWORD:-identity_dev_pass}
+      Jwt__SigningKey: ${Jwt__SigningKey:-local_dev_jwt_signing_key_must_be_at_least_32_bytes}
+    ports:
+      - "8083:8080"
+
+volumes:
+  identity_pgdata:
